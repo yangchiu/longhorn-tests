@@ -26,6 +26,19 @@ source pipelines/utilities/create_harvester_secret.sh
 source pipelines/utilities/create_appco_secret.sh
 source pipelines/appco/scripts/longhorn_helm_chart.sh
 
+apk add dnsmasq
+mkdir -p /etc/dnsmasq.d
+cat >/etc/dnsmasq.d/suse.conf <<EOF
+server=/suse.de/10.113.53.53
+server=8.8.8.8
+EOF
+cat >/etc/resolv.conf <<EOF
+nameserver 127.0.0.1
+EOF
+dnsmasq
+ps aux | grep dnsmasq
+nslookup google.com
+nslookup registry.suse.de
 
 # create and clean tmpdir
 TMPDIR="/tmp/longhorn"

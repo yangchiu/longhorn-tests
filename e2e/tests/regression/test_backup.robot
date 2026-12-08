@@ -277,6 +277,8 @@ SnapshotBack Proxy Request Should Be Sent To Correct Instance-Manager Pod
     And Set node 2 with    allowScheduling=false    evictionRequested=true
     And Delete node 1
     And Delete node 2
+    # wait until the admission webhook pods on the deleted nodes are gone and rescheduled
+    And Wait for Longhorn admission webhook available
 
     And Create volume 0 with    dataEngine=v1   numberOfReplicas=1
     And Attach volume 0 to node 0

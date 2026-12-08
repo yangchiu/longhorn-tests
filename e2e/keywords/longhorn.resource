@@ -65,6 +65,9 @@ Get v2 instance manager image on node ${node_id}
     ${image} =    instancemanager_keywords.get_v2_instance_manager_image_on_node    ${node_name}
     RETURN    ${image}
 
+Wait for Longhorn admission webhook available
+    wait_for_admission_webhook_deployment_ready
+
 Wait for all instance managers removed
     wait_for_all_instance_manager_removed
 

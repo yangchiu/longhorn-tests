@@ -357,6 +357,42 @@ def get_pods_by_label_selector(label_selector, namespace=constant.LONGHORN_NAMES
     pods = list_namespaced_pod(namespace=namespace, label_selector=label_selector)
     return [pod.metadata.name for pod in pods]
 
+def wait_for_deployment_available_on_existing_nodes(deployment_name, namespace=constant.LONGHORN_NAMESPACE):
+    """Wait until all replicas of the deployment are ready and none of its pods
+    is terminating or running on a node that no longer exists (e.g. the
+    Kubernetes Node object was deleted), so its Service has no stale endpoints."""
+    apps_api = client.AppsV1Api()
+    core_api = client.CoreV1Api()
+    retry_count, retry_interval = get_retry_count_and_interval()
+
+    for i in range(retry_count):
+        deployment = apps_api.read_namespaced_deployment(deployment_name, namespace)
+        replicas = deployment.spec.replicas or 0
+        ready_replicas = deployment.status.ready_replicas or 0
+        available_replicas = deployment.status.available_replicas or 0
+        updated_replicas = deployment.status.updated_replicas or 0
+
+        match_labels = deployment.spec.selector.match_labels
+        label_selector = ",".join(f"{k}={v}" for k, v in match_labels.items())
+        pods = core_api.list_namespaced_pod(namespace, label_selector=label_selector).items
+        existing_nodes = {node.metadata.name for node in core_api.list_node().items}
+
+        stale_pods = [p.metadata.name for p in pods
+                      if p.metadata.deletion_timestamp is not None or
+                      (p.spec.node_name and p.spec.node_name not in existing_nodes)]
+
+        logging(f"Waiting for deployment {deployment_name} available: replicas={replicas}, "
+                f"ready={ready_replicas}, available={available_replicas}, updated={updated_replicas}, "
+                f"pods={len(pods)}, stale pods={stale_pods} ... ({i})")
+
+        if (not stale_pods and len(pods) == replicas and ready_replicas == replicas
+                and available_replicas == replicas and updated_replicas == replicas):
+            return
+
+        time.sleep(retry_interval)
+
+    assert False, f"Deployment {deployment_name} in namespace {namespace} is not fully available"
+
 def get_lease_holder(lease_name, namespace=constant.LONGHORN_NAMESPACE):
     api = client.CoordinationV1Api()
     lease = api.read_namespaced_lease(lease_name, namespace)
